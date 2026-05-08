@@ -1,0 +1,58 @@
+# 20260507 first try
+services:
+  db:
+    image: postgres:18.3-alpine3.23
+    container_name: db
+    networks:
+      - cats_net
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: basic3tier
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin123
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d basic3tier"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./api
+    image: radoelker/basic3tier-api:latest
+    container_name: my-api
+    networks:
+      - cats_net
+    ports:
+      - "5000:80"
+    environment:
+      ConnectionStrings__Basic3Tier: "Host=db;Port=5432;Database=basic3tier;Username=postgres;Password=admin123"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: ./ui
+    image: radoelker/basic3tier-ui:latest 
+    container_name: my-ui
+    networks:
+      - cats_net
+    ports:
+      - "8085:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+networks:
+  cats_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+
